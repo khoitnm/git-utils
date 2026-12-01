@@ -18,6 +18,8 @@ Checks:
      api-key assignments with a real-looking value, and no .env or key file.
   4. No file contains a ticket key, a private wiki/tracker link, a real email
      address, or a term listed in the private-terms list.
+  5. The author and committer emails have no private term (an employer email
+     set globally would otherwise be published with every personal commit).
 
 The private-terms list holds names too private to commit: the employer, its
 repos, its internal apps. Writing them into this script would publish them, so
@@ -244,6 +246,23 @@ def check_contents(files, terms):
     return problems
 
 
+def check_identity(terms):
+    """The author and committer emails are published with the commit too."""
+    problems = []
+    for var in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+        try:
+            ident = git("var", var).strip()
+        except subprocess.CalledProcessError:
+            continue
+        email = ident[ident.find("<") + 1:ident.find(">")] if "<" in ident else ""
+        hits = [rx.search(email).group(0) for rx in terms if rx.search(email)]
+        if hits:
+            problems.append(f"{var.split('_')[1].lower()} email {email} has private term "
+                            f"{hits[0]!r}; set `git config user.email` to your "
+                            "users.noreply.github.com address")
+    return problems
+
+
 def report(problems, what):
     if problems:
         print(f"A secret or org-/project-specific content would be committed ({what}):")
@@ -272,7 +291,8 @@ def main(argv):
     os.chdir(root)
     files = committable_files()
     terms = private_terms(root)
-    problems = (check_preset_gitignores(root) + check_preset_files(files)
+    problems = (check_identity(terms)
+                + check_preset_gitignores(root) + check_preset_files(files)
                 + check_secret_files(files) + check_contents(files, terms))
     if not terms:
         print(f"note: no {PRIVATE_TERMS_FILE} found; only secrets and generic shapes "
