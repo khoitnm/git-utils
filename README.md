@@ -7,7 +7,7 @@ Scripts that read git and GitHub data:
 
 ## Setup once per clone
 
-Nothing org- or project-specific may be committed (see [CLAUDE.md](CLAUDE.md)). Turn on the pre-commit check:
+No secret and nothing org- or project-specific may be committed (see [CLAUDE.md](CLAUDE.md)). Turn on the pre-commit and commit-msg checks:
 
 ```
 git config core.hooksPath .githooks
